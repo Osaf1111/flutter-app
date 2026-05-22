@@ -70,8 +70,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
       _passwordController.text,
     );
 
-    final genderError =
-        _selectedGender == null ? 'Please select gender' : null;
+    final genderError = _selectedGender == null ? 'Please select gender' : null;
 
     setState(() {
       _firstNameError = firstNameError;
@@ -194,7 +193,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
               const SizedBox(height: 14),
 
               DropdownButtonFormField<Gender>(
-                value: _selectedGender,
+                initialValue: _selectedGender,
                 decoration: InputDecoration(
                   labelText: 'Gender',
                   prefixIcon: const Icon(Icons.wc),
@@ -253,8 +252,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                   ),
                   onPressed: () {
                     setState(() {
-                      _isConfirmPasswordVisible =
-                          !_isConfirmPasswordVisible;
+                      _isConfirmPasswordVisible = !_isConfirmPasswordVisible;
                     });
                   },
                 ),
@@ -262,8 +260,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
               const SizedBox(height: 22),
 
               FilledButton(
-                onPressed:
-                    _isFormValid && !_isLoading ? _registerUser : null,
+                onPressed: _isFormValid && !_isLoading ? _registerUser : null,
                 child: _isLoading
                     ? const SizedBox(
                         height: 22,

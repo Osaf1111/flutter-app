@@ -4,6 +4,7 @@ import 'package:flutter_app/models/subject_model.dart';
 import 'package:flutter_app/models/user_model.dart';
 import 'package:flutter_app/screens/detail_screen.dart';
 import 'package:flutter_app/screens/login_screen.dart';
+import 'course_list_screen.dart';
 
 class DashboardScreen extends StatelessWidget {
   final UserModel user;
@@ -51,6 +52,15 @@ class DashboardScreen extends StatelessWidget {
       context,
       MaterialPageRoute(
         builder: (_) => const LoginScreen(),
+      ),
+    );
+  }
+
+  void _openCourseManagement(BuildContext context) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => const CourseListScreen(),
       ),
     );
   }
@@ -119,18 +129,48 @@ class DashboardScreen extends StatelessWidget {
                   ),
                 ),
               ),
+
+              const SizedBox(height: 18),
+
+              Card(
+                elevation: 3,
+                child: ListTile(
+                  leading: CircleAvatar(
+                    backgroundColor: Colors.green.shade100,
+                    child: const Icon(
+                      Icons.cloud_sync,
+                      color: Colors.green,
+                    ),
+                  ),
+                  title: const Text(
+                    'Course Management',
+                    style: TextStyle(
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  subtitle: const Text(
+                    'CRUD API Integration using JSONPlaceholder',
+                  ),
+                  trailing: const Icon(Icons.arrow_forward_ios),
+                  onTap: () => _openCourseManagement(context),
+                ),
+              ),
+
               const SizedBox(height: 24),
+
               Text(
                 'Subjects',
                 style: Theme.of(context).textTheme.titleLarge?.copyWith(
                       fontWeight: FontWeight.bold,
                     ),
               ),
+
               const SizedBox(height: 12),
+
               Expanded(
                 child: ListView.separated(
                   itemCount: subjects.length,
-                  separatorBuilder: (_, __) => const SizedBox(height: 12),
+                  separatorBuilder: (context, index) => const SizedBox(height: 12),
                   itemBuilder: (context, index) {
                     final subject = subjects[index];
 
