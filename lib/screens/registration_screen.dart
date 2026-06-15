@@ -194,7 +194,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
               const SizedBox(height: 14),
 
               DropdownButtonFormField<Gender>(
-                value: _selectedGender,
+                initialValue: _selectedGender,
                 decoration: InputDecoration(
                   labelText: 'Gender',
                   prefixIcon: const Icon(Icons.wc),

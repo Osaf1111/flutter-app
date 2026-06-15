@@ -13,10 +13,12 @@ class CourseModel {
 
   factory CourseModel.fromJson(Map<String, dynamic> json) {
     return CourseModel(
-      id: json['id'],
+      id: json['id'] is int ? json['id'] : int.tryParse(json['id'].toString()),
       title: json['title'] ?? '',
       body: json['body'] ?? '',
-      userId: json['userId'] ?? 1,
+      userId: json['userId'] is int
+          ? json['userId']
+          : int.tryParse(json['userId'].toString()) ?? 1,
     );
   }
 

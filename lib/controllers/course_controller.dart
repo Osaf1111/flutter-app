@@ -1,30 +1,79 @@
+import 'package:flutter/foundation.dart';
+
 import 'package:flutter_app/models/course_model.dart';
-import 'package:flutter_app/services/course_api_service.dart';
+import 'package:flutter_app/repositories/course_repository.dart';
 
-enum CourseState { initial, loading, success, error }
+enum CourseState {
+  initial,
+  loading,
+  success,
+  empty,
+  error,
+}
 
-/// Controller that holds state and delegates API calls to [CourseApiService].
-/// UI layers only interact with this controller, never with the service directly.
-class CourseController {
-  final CourseApiService _service = CourseApiService();
+/// Controller layer for managing course state.
+///
+/// UI interacts with this controller only.
+/// Controller interacts with repository.
+/// Repository decides whether to use API or local storage.
+class CourseController extends ChangeNotifier {
+  final CourseRepository _repository = CourseRepository();
 
   CourseState state = CourseState.initial;
+
   List<CourseModel> courses = [];
+  List<CourseModel> filteredCourses = [];
+
   String errorMessage = '';
+
+  bool isAdding = false;
+  bool isUpdating = false;
+  bool isDeleting = false;
+  bool isOfflineMode = false;
 
   // ── READ ──────────────────────────────────────────────────────────────────
 
   Future<void> fetchCourses() async {
     state = CourseState.loading;
     errorMessage = '';
+    isOfflineMode = false;
+    notifyListeners();
 
     try {
-      courses = await _service.getCourses();
-      state = CourseState.success;
+      final bool online = await _repository.isOnline;
+
+      courses = await _repository.getCourses();
+      filteredCourses = List.from(courses);
+
+      isOfflineMode = !online;
+
+      state = courses.isEmpty ? CourseState.empty : CourseState.success;
     } catch (e) {
       errorMessage = e.toString().replaceFirst('Exception: ', '');
       state = CourseState.error;
     }
+
+    notifyListeners();
+  }
+
+  // ── SEARCH / FILTER ───────────────────────────────────────────────────────
+
+  void searchCourses(String query) {
+    final searchText = query.trim().toLowerCase();
+
+    if (searchText.isEmpty) {
+      filteredCourses = List.from(courses);
+    } else {
+      filteredCourses = courses.where((course) {
+        final title = course.title.toLowerCase();
+        final body = course.body.toLowerCase();
+
+        return title.contains(searchText) || body.contains(searchText);
+      }).toList();
+    }
+
+    state = filteredCourses.isEmpty ? CourseState.empty : CourseState.success;
+    notifyListeners();
   }
 
   // ── CREATE ────────────────────────────────────────────────────────────────
@@ -33,24 +82,48 @@ class CourseController {
     required String title,
     required String description,
   }) async {
-    state = CourseState.loading;
     errorMessage = '';
+    isAdding = true;
+
+    final optimisticCourse = CourseModel(
+      id: DateTime.now().millisecondsSinceEpoch,
+      title: title,
+      body: description,
+    );
+
+    courses.insert(0, optimisticCourse);
+    filteredCourses = List.from(courses);
+    state = CourseState.success;
+    notifyListeners();
 
     try {
-      final newCourse = CourseModel(title: title, body: description);
-      final created = await _service.createCourse(newCourse);
+      final createdCourse = await _repository.createCourse(optimisticCourse);
 
-      // JSONPlaceholder always returns id 101 for new posts;
-      // we insert at front with a unique negative id for local list management.
-      courses.insert(
-        0,
-        created.copyWith(id: created.id ?? -(courses.length + 1)),
+      final index = courses.indexWhere(
+        (course) => course.id == optimisticCourse.id,
       );
-      state = CourseState.success;
+
+      if (index != -1) {
+        courses[index] = createdCourse.copyWith(
+          id: createdCourse.id ?? optimisticCourse.id,
+        );
+      }
+
+      filteredCourses = List.from(courses);
+      isAdding = false;
+      state = courses.isEmpty ? CourseState.empty : CourseState.success;
+      notifyListeners();
+
       return true;
     } catch (e) {
-      errorMessage = e.toString().replaceFirst('Exception: ', '');
-      state = CourseState.error;
+      courses.removeWhere((course) => course.id == optimisticCourse.id);
+      filteredCourses = List.from(courses);
+
+      errorMessage = 'Unable to add course. Change rolled back.';
+      isAdding = false;
+      state = courses.isEmpty ? CourseState.empty : CourseState.error;
+      notifyListeners();
+
       return false;
     }
   }
@@ -62,22 +135,51 @@ class CourseController {
     required String title,
     required String description,
   }) async {
-    state = CourseState.loading;
     errorMessage = '';
+    isUpdating = true;
+
+    final index = courses.indexWhere((item) => item.id == course.id);
+
+    if (index == -1) {
+      isUpdating = false;
+      errorMessage = 'Course not found.';
+      state = CourseState.error;
+      notifyListeners();
+      return false;
+    }
+
+    final oldCourse = courses[index];
+
+    final updatedCourse = course.copyWith(
+      title: title,
+      body: description,
+    );
+
+    courses[index] = updatedCourse;
+    filteredCourses = List.from(courses);
+    state = CourseState.success;
+    notifyListeners();
 
     try {
-      final updated = course.copyWith(title: title, body: description);
-      final result = await _service.updateCourse(updated);
+      final result = await _repository.updateCourse(updatedCourse);
 
-      final index = courses.indexWhere((c) => c.id == course.id);
-      if (index != -1) {
-        courses[index] = result.copyWith(id: course.id);
-      }
-      state = CourseState.success;
+      courses[index] = result.copyWith(id: course.id);
+      filteredCourses = List.from(courses);
+
+      isUpdating = false;
+      state = courses.isEmpty ? CourseState.empty : CourseState.success;
+      notifyListeners();
+
       return true;
     } catch (e) {
-      errorMessage = e.toString().replaceFirst('Exception: ', '');
+      courses[index] = oldCourse;
+      filteredCourses = List.from(courses);
+
+      errorMessage = 'Unable to update course. Change rolled back.';
+      isUpdating = false;
       state = CourseState.error;
+      notifyListeners();
+
       return false;
     }
   }
@@ -85,17 +187,43 @@ class CourseController {
   // ── DELETE ────────────────────────────────────────────────────────────────
 
   Future<bool> removeCourse(int id) async {
-    state = CourseState.loading;
     errorMessage = '';
+    isDeleting = true;
+
+    final index = courses.indexWhere((course) => course.id == id);
+
+    if (index == -1) {
+      isDeleting = false;
+      errorMessage = 'Course not found.';
+      state = CourseState.error;
+      notifyListeners();
+      return false;
+    }
+
+    final deletedCourse = courses[index];
+
+    courses.removeAt(index);
+    filteredCourses = List.from(courses);
+    state = courses.isEmpty ? CourseState.empty : CourseState.success;
+    notifyListeners();
 
     try {
-      await _service.deleteCourse(id);
-      courses.removeWhere((c) => c.id == id);
-      state = CourseState.success;
+      await _repository.deleteCourse(id);
+
+      isDeleting = false;
+      state = courses.isEmpty ? CourseState.empty : CourseState.success;
+      notifyListeners();
+
       return true;
     } catch (e) {
-      errorMessage = e.toString().replaceFirst('Exception: ', '');
+      courses.insert(index, deletedCourse);
+      filteredCourses = List.from(courses);
+
+      errorMessage = 'Unable to delete course. Change rolled back.';
+      isDeleting = false;
       state = CourseState.error;
+      notifyListeners();
+
       return false;
     }
   }

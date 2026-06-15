@@ -210,7 +210,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
             Expanded(
               child: ListView.separated(
                 itemCount: subjects.length,
-                separatorBuilder: (_, __) => const SizedBox(height: 12),
+                separatorBuilder: (context, index) =>  const SizedBox(height: 12),
                 itemBuilder: (context, index) {
                   final subject = subjects[index];
                   return Card(

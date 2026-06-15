@@ -3,9 +3,14 @@ import 'package:flutter_app/controllers/auth_controller.dart';
 import 'package:flutter_app/models/user_model.dart';
 import 'package:flutter_app/screens/dashboard_screen.dart';
 import 'package:flutter_app/screens/login_screen.dart';
+import 'package:hive_flutter/hive_flutter.dart';
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  await Hive.initFlutter();
+  await Hive.openBox('coursesBox');
+
   runApp(const FlutterAuthApp());
 }
 

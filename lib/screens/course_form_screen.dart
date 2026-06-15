@@ -20,21 +20,23 @@ class CourseFormScreen extends StatefulWidget {
 
 class _CourseFormScreenState extends State<CourseFormScreen> {
   final _formKey = GlobalKey<FormState>();
+
   late final TextEditingController _titleController;
   late final TextEditingController _bodyController;
-
-  bool _isLoading = false;
 
   bool get _isEditing => widget.existingCourse != null;
 
   @override
   void initState() {
     super.initState();
-    // Pre-fill if editing
-    _titleController =
-        TextEditingController(text: widget.existingCourse?.title ?? '');
-    _bodyController =
-        TextEditingController(text: widget.existingCourse?.body ?? '');
+
+    _titleController = TextEditingController(
+      text: widget.existingCourse?.title ?? '',
+    );
+
+    _bodyController = TextEditingController(
+      text: widget.existingCourse?.body ?? '',
+    );
   }
 
   @override
@@ -46,8 +48,6 @@ class _CourseFormScreenState extends State<CourseFormScreen> {
 
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
-
-    setState(() => _isLoading = true);
 
     bool success;
 
@@ -64,22 +64,10 @@ class _CourseFormScreenState extends State<CourseFormScreen> {
       );
     }
 
-    setState(() => _isLoading = false);
-
     if (!mounted) return;
 
     if (success) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            _isEditing
-                ? 'Course updated successfully'
-                : 'Course added successfully',
-          ),
-          backgroundColor: Colors.green,
-        ),
-      );
-      Navigator.pop(context, true); // signal success to caller
+      Navigator.pop(context, true);
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -92,147 +80,162 @@ class _CourseFormScreenState extends State<CourseFormScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(_isEditing ? 'Edit Course' : 'Add Course'),
-        centerTitle: true,
-      ),
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(20),
-          child: Form(
-            key: _formKey,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                // ── Header illustration ──────────────────────────────────────
-                Container(
-                  height: 120,
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(16),
-                    gradient: LinearGradient(
-                      colors: [
-                        Colors.indigo.shade400,
-                        Colors.indigo.shade100,
-                      ],
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                    ),
-                  ),
-                  child: Center(
-                    child: Icon(
-                      _isEditing ? Icons.edit_note : Icons.add_circle_outline,
-                      size: 56,
-                      color: Colors.white,
-                    ),
-                  ),
-                ),
+    return AnimatedBuilder(
+      animation: widget.controller,
+      builder: (context, _) {
+        final bool isLoading = _isEditing
+            ? widget.controller.isUpdating
+            : widget.controller.isAdding;
 
-                const SizedBox(height: 28),
-
-                // ── Course Title ──────────────────────────────────────────────
-                Text(
-                  'Course Title',
-                  style: Theme.of(context)
-                      .textTheme
-                      .labelLarge
-                      ?.copyWith(fontWeight: FontWeight.w600),
-                ),
-                const SizedBox(height: 8),
-                TextFormField(
-                  controller: _titleController,
-                  textCapitalization: TextCapitalization.words,
-                  decoration: InputDecoration(
-                    hintText: 'e.g. Introduction to Flutter',
-                    prefixIcon: const Icon(Icons.school_outlined),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    filled: true,
-                    fillColor: Colors.grey.shade50,
-                  ),
-                  validator: (value) {
-                    if (value == null || value.trim().isEmpty) {
-                      return 'Course title is required';
-                    }
-                    if (value.trim().length < 3) {
-                      return 'Title must be at least 3 characters';
-                    }
-                    return null;
-                  },
-                ),
-
-                const SizedBox(height: 20),
-
-                // ── Description ───────────────────────────────────────────────
-                Text(
-                  'Description',
-                  style: Theme.of(context)
-                      .textTheme
-                      .labelLarge
-                      ?.copyWith(fontWeight: FontWeight.w600),
-                ),
-                const SizedBox(height: 8),
-                TextFormField(
-                  controller: _bodyController,
-                  maxLines: 5,
-                  textCapitalization: TextCapitalization.sentences,
-                  decoration: InputDecoration(
-                    hintText: 'Enter a brief course description...',
-                    alignLabelWithHint: true,
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    filled: true,
-                    fillColor: Colors.grey.shade50,
-                  ),
-                  validator: (value) {
-                    if (value == null || value.trim().isEmpty) {
-                      return 'Description is required';
-                    }
-                    if (value.trim().length < 10) {
-                      return 'Description must be at least 10 characters';
-                    }
-                    return null;
-                  },
-                ),
-
-                const SizedBox(height: 32),
-
-                // ── Submit Button ─────────────────────────────────────────────
-                SizedBox(
-                  height: 52,
-                  child: FilledButton.icon(
-                    onPressed: _isLoading ? null : _submit,
-                    style: FilledButton.styleFrom(
-                      backgroundColor: Colors.indigo,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
+        return Scaffold(
+          appBar: AppBar(
+            title: Text(_isEditing ? 'Edit Course' : 'Add Course'),
+            centerTitle: true,
+          ),
+          body: SafeArea(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(20),
+              child: Form(
+                key: _formKey,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Container(
+                      height: 120,
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(16),
+                        gradient: LinearGradient(
+                          colors: [
+                            Colors.indigo.shade400,
+                            Colors.indigo.shade100,
+                          ],
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                        ),
+                      ),
+                      child: Center(
+                        child: Icon(
+                          _isEditing
+                              ? Icons.edit_note
+                              : Icons.add_circle_outline,
+                          size: 56,
+                          color: Colors.white,
+                        ),
                       ),
                     ),
-                    icon: _isLoading
-                        ? const SizedBox(
-                            width: 20,
-                            height: 20,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              color: Colors.white,
-                            ),
-                          )
-                        : Icon(_isEditing ? Icons.save : Icons.add),
-                    label: Text(
-                      _isLoading
-                          ? 'Please wait...'
-                          : (_isEditing ? 'Save Changes' : 'Add Course'),
-                      style: const TextStyle(fontSize: 16),
+
+                    const SizedBox(height: 28),
+
+                    Text(
+                      'Course Title',
+                      style: Theme.of(context)
+                          .textTheme
+                          .labelLarge
+                          ?.copyWith(fontWeight: FontWeight.w600),
                     ),
-                  ),
+                    const SizedBox(height: 8),
+
+                    TextFormField(
+                      controller: _titleController,
+                      textCapitalization: TextCapitalization.words,
+                      enabled: !isLoading,
+                      decoration: InputDecoration(
+                        hintText: 'e.g. Introduction to Flutter',
+                        prefixIcon: const Icon(Icons.school_outlined),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        filled: true,
+                        fillColor: Colors.grey.shade50,
+                      ),
+                      validator: (value) {
+                        if (value == null || value.trim().isEmpty) {
+                          return 'Course title is required';
+                        }
+
+                        if (value.trim().length < 3) {
+                          return 'Title must be at least 3 characters';
+                        }
+
+                        return null;
+                      },
+                    ),
+
+                    const SizedBox(height: 20),
+
+                    Text(
+                      'Description',
+                      style: Theme.of(context)
+                          .textTheme
+                          .labelLarge
+                          ?.copyWith(fontWeight: FontWeight.w600),
+                    ),
+                    const SizedBox(height: 8),
+
+                    TextFormField(
+                      controller: _bodyController,
+                      maxLines: 5,
+                      textCapitalization: TextCapitalization.sentences,
+                      enabled: !isLoading,
+                      decoration: InputDecoration(
+                        hintText: 'Enter a brief course description...',
+                        alignLabelWithHint: true,
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        filled: true,
+                        fillColor: Colors.grey.shade50,
+                      ),
+                      validator: (value) {
+                        if (value == null || value.trim().isEmpty) {
+                          return 'Description is required';
+                        }
+
+                        if (value.trim().length < 10) {
+                          return 'Description must be at least 10 characters';
+                        }
+
+                        return null;
+                      },
+                    ),
+
+                    const SizedBox(height: 32),
+
+                    SizedBox(
+                      height: 52,
+                      child: FilledButton.icon(
+                        onPressed: isLoading ? null : _submit,
+                        style: FilledButton.styleFrom(
+                          backgroundColor: Colors.indigo,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                        ),
+                        icon: isLoading
+                            ? const SizedBox(
+                                width: 20,
+                                height: 20,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: Colors.white,
+                                ),
+                              )
+                            : Icon(_isEditing ? Icons.save : Icons.add),
+                        label: Text(
+                          isLoading
+                              ? 'Please wait...'
+                              : (_isEditing ? 'Save Changes' : 'Add Course'),
+                          style: const TextStyle(fontSize: 16),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
-              ],
+              ),
             ),
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 }

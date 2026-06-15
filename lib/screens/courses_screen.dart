@@ -16,12 +16,17 @@ class _CoursesScreenState extends State<CoursesScreen> {
   @override
   void initState() {
     super.initState();
-    _loadCourses();
+    _controller.fetchCourses();
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
   }
 
   Future<void> _loadCourses() async {
     await _controller.fetchCourses();
-    if (mounted) setState(() {});
   }
 
   // ── Delete with confirmation ───────────────────────────────────────────────
@@ -50,29 +55,20 @@ class _CoursesScreenState extends State<CoursesScreen> {
 
     if (confirmed != true || !mounted) return;
 
-    setState(() {}); // show loading
-
     final success = await _controller.removeCourse(course.id!);
 
     if (!mounted) return;
 
-    if (success) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Course deleted successfully'),
-          backgroundColor: Colors.green,
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          success
+              ? 'Course deleted successfully'
+              : _controller.errorMessage,
         ),
-      );
-    } else {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(_controller.errorMessage),
-          backgroundColor: Colors.red,
-        ),
-      );
-    }
-
-    setState(() {});
+        backgroundColor: success ? Colors.green : Colors.red,
+      ),
+    );
   }
 
   // ── Navigate to Add / Edit form ───────────────────────────────────────────
@@ -89,7 +85,16 @@ class _CoursesScreenState extends State<CoursesScreen> {
     );
 
     if (result == true && mounted) {
-      setState(() {});
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            course == null
+                ? 'Course added successfully'
+                : 'Course updated successfully',
+          ),
+          backgroundColor: Colors.green,
+        ),
+      );
     }
   }
 
@@ -97,26 +102,31 @@ class _CoursesScreenState extends State<CoursesScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Courses'),
-        centerTitle: true,
-        actions: [
-          IconButton(
-            tooltip: 'Refresh',
-            icon: const Icon(Icons.refresh),
-            onPressed: _loadCourses,
+    return AnimatedBuilder(
+      animation: _controller,
+      builder: (context, _) {
+        return Scaffold(
+          appBar: AppBar(
+            title: const Text('Courses'),
+            centerTitle: true,
+            actions: [
+              IconButton(
+                tooltip: 'Refresh',
+                icon: const Icon(Icons.refresh),
+                onPressed: _loadCourses,
+              ),
+            ],
           ),
-        ],
-      ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => _openForm(),
-        icon: const Icon(Icons.add),
-        label: const Text('Add Course'),
-        backgroundColor: Colors.indigo,
-        foregroundColor: Colors.white,
-      ),
-      body: _buildBody(),
+          floatingActionButton: FloatingActionButton.extended(
+            onPressed: () => _openForm(),
+            icon: const Icon(Icons.add),
+            label: const Text('Add Course'),
+            backgroundColor: Colors.indigo,
+            foregroundColor: Colors.white,
+          ),
+          body: _buildBody(),
+        );
+      },
     );
   }
 
@@ -136,7 +146,7 @@ class _CoursesScreenState extends State<CoursesScreen> {
       );
     }
 
-    // Error state (no courses loaded yet)
+    // Error state when no cached courses exist
     if (_controller.state == CourseState.error &&
         _controller.courses.isEmpty) {
       return Center(
@@ -164,22 +174,101 @@ class _CoursesScreenState extends State<CoursesScreen> {
       );
     }
 
-    // Courses list
-    return RefreshIndicator(
-      onRefresh: _loadCourses,
-      child: ListView.separated(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 80),
-        itemCount: _controller.courses.length,
-        separatorBuilder: (_, __) => const SizedBox(height: 10),
-        itemBuilder: (context, index) {
-          final course = _controller.courses[index];
-          return _CourseCard(
-            course: course,
-            onEdit: () => _openForm(course: course),
-            onDelete: () => _deleteCourse(course),
-          );
-        },
+    return Column(
+      children: [
+        // Search field
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+          child: TextField(
+            onChanged: _controller.searchCourses,
+            decoration: InputDecoration(
+              hintText: 'Search courses...',
+              prefixIcon: const Icon(Icons.search),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+            ),
+          ),
+        ),
+            if (_controller.isOfflineMode)
+      Container(
+        width: double.infinity,
+        margin: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: Colors.orange.shade50,
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: Colors.orange.shade200),
+        ),
+        child: const Row(
+          children: [
+            Icon(Icons.wifi_off, color: Colors.orange),
+            SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                'You are offline. Showing cached courses from local storage.',
+                style: TextStyle(
+                  color: Colors.orange,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
+        // Small loading bar during refresh/update actions
+        if (_controller.state == CourseState.loading &&
+            _controller.courses.isNotEmpty)
+          const LinearProgressIndicator(),
+
+        // Error message while cached data is still visible
+        if (_controller.state == CourseState.error &&
+            _controller.courses.isNotEmpty)
+          Container(
+            width: double.infinity,
+            margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: Colors.red.shade50,
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Text(
+              _controller.errorMessage,
+              style: const TextStyle(color: Colors.red),
+            ),
+          ),
+
+        // Empty state
+        if (_controller.state == CourseState.empty)
+          const Expanded(
+            child: Center(
+              child: Text(
+                'No courses found.',
+                style: TextStyle(fontSize: 16, color: Colors.grey),
+              ),
+            ),
+          )
+        else
+          Expanded(
+            child: RefreshIndicator(
+              onRefresh: _loadCourses,
+              child: ListView.separated(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 80),
+                itemCount: _controller.filteredCourses.length,
+                separatorBuilder: (context, index) => const SizedBox(height: 10),
+                itemBuilder: (context, index) {
+                  final course = _controller.filteredCourses[index];
+
+                  return _CourseCard(
+                    course: course,
+                    onEdit: () => _openForm(course: course),
+                    onDelete: () => _deleteCourse(course),
+                  );
+                },
+              ),
+            ),
+          ),
+      ],
     );
   }
 }
@@ -211,7 +300,7 @@ class _CourseCard extends StatelessWidget {
                 CircleAvatar(
                   backgroundColor: Colors.indigo.shade100,
                   child: Text(
-                    '#${course.id}',
+                    '#${course.id ?? '-'}',
                     style: const TextStyle(
                       fontSize: 11,
                       color: Colors.indigo,
